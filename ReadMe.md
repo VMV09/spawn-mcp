@@ -2,7 +2,7 @@
 
 Spawn creates local, browser-based C++ development workspaces in Docker. Each workspace runs code-server, has its own persistent Docker volume, and is accessible through a port bound to `127.0.0.1` on the Docker host.
 
-This release provides a **Python API** for one Docker host. It does not include a command-line interface, hosted service, or user management system.
+This release provides a **Python API** for one Docker host and a local MCP server over stdio. The MCP server currently exposes one tool, `health_check`. It does not include a workspace management CLI, hosted service, or user management system.
 
 ## What you get
 
@@ -11,10 +11,11 @@ This release provides a **Python API** for one Docker host. It does not include 
 - A separate named volume for each workspace, mounted at `/workspace`.
 - A randomly generated password for each new workspace.
 - Per-container limits of 2 GB memory, 2 CPUs, and 512 processes.
+- An MCP health check tool for clients that support stdio servers.
 
 ## Requirements
 
-- Python 3.9 or newer and `pip`.
+- Python 3.11 or newer and `pip` (required by the MCP Python SDK).
 - A running Docker Engine or Docker Desktop installation that your user can access.
 - Network access during the initial image build to download the code-server base image and system packages.
 
@@ -22,13 +23,15 @@ Run the commands below from the repository root. Spawn is used directly from thi
 
 ## Quick start
 
-### 1. Install the Python dependency
+### 1. Install the Python dependencies
 
 ```bash
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
+
+Use any installed Python 3.11+ interpreter in place of `python3.12` if needed.
 
 ### 2. Build the C++ workspace image
 
@@ -56,6 +59,16 @@ PY
 Open the printed URL in a browser on the Docker host and sign in with the printed password. The editor opens the persistent `/workspace` directory. Treat the password as a secret: it is returned when the workspace is created, but `get_workspace()` and `list_workspaces()` do not return it.
 
 If you use a remote Docker host, the returned `127.0.0.1` URL refers to that host. Arrange your own secure access to its loopback port.
+
+## MCP server
+
+Start the stdio server from the repository root with the virtual environment activated:
+
+```bash
+python -m src.server
+```
+
+Configure an MCP client to launch that command with the repository root as its working directory. The `health_check` tool returns `{"service": "Spawn", "docker_connected": true}` when Docker responds to the ping. Docker connection errors propagate to the client. Workspace creation and lifecycle operations are currently available through the Python API below, not as MCP tools.
 
 ## Manage workspaces
 
@@ -124,7 +137,7 @@ Container creation can fail after its volume has been created. If that happens, 
 
 ## Current limitations
 
-- Workspaces are managed on one Docker host through a Python API; there is no CLI, web control plane, or remote access layer.
+- Workspaces are managed on one Docker host through a Python API; the local stdio MCP server currently exposes only `health_check`. There is no workspace management CLI, web control plane, or remote access layer.
 - The generated password is not available through Spawn's inspection methods after creation. Store it securely when creating the workspace.
 - Container removal retains storage. Backups, volume cleanup, and failed-provisioning cleanup are operator responsibilities.
 - The scripts in `tests/` are interactive Docker integration scripts; they are not an isolated automated test suite.

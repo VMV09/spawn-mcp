@@ -1,1 +1,2 @@
 docker
+mcp>=2,<3
